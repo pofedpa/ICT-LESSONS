@@ -1,0 +1,151 @@
+#include "mainwindow.h"
+#include "ui_mainwindow.h"
+#include <QTcpServer>
+#include<QHostAddress>
+#include<QByteArray>
+#include <QTcpSocket>
+#include <QDebug>
+#include <QPushButton>
+#include <QVector>
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+    , ui(new Ui::MainWindow)
+{
+    ui->setupUi(this);
+    server = new QTcpServer(this);
+    chod = 0;
+    b = {ui->button1,ui->button2,ui->button3,ui->button4,ui->button5,ui->button6,ui->button7,ui->button8,ui->button9};
+    for(int i = 0;i<9;i++){
+        b[i]->setText(bname[i]);
+    }
+    ui->chod->setText("Ход игрока "+ QString::number(chod%2+1));
+    for (int i = 0; i < b.size(); i++) {
+        QObject::connect(b[i], &QPushButton::clicked, this, [this, i]() {
+            if (bname[i] == "" && chod%2==0) {
+                bname[i] = "❌";
+                b[i]->setText(bname[i]);
+                if(checkwin()){
+                    client->write("ты проиграл");
+                    ui->massage->setText("ты выиграл");
+                }
+                chod++;
+                resfreshchod();
+            }
+            else{
+                ui->massage->setText("может не твой ход!!");
+            }
+        });
+    }
+    QObject::connect(ui->reset, &QPushButton::clicked, this, [this]() {
+        for (int i = 0; i < b.size(); i++) {
+            bname[i] = "";
+            b[i]->setText("");
+        }
+        chod = 0;
+        resfreshchod();
+        ui->massage->setText("reset");
+
+    });
+    QObject::connect(server,&QTcpServer::newConnection,server,[this](){
+        ui->join->setText("IT JOIN");
+        client = server->nextPendingConnection();
+        client->write(("Ход игрока " + QString::number(chod % 2 + 1)).toUtf8());
+        QObject::connect(client,&QTcpSocket::readyRead,client,[this](){
+            QByteArray a = client->readAll();
+            bool ab;
+            int number = a.trimmed().toInt(&ab);
+            if (ab && number >= 1 && number <= b.size()&&bname[number-1].isEmpty() && chod % 2==1) {
+                bname[number-1] = "⭕";
+                b[number-1]->setText(bname[number-1]);
+                if(checkwin()){
+                    client->write("ты выиграл");
+                    ui->massage->setText("ты проиграл");
+                }
+                chod++;
+                resfreshchod();
+            }
+            else {
+                client->write("скорее всего такого нету если что там от 1 до 9 только ну или там жу стоит крестик!!");
+                client->write("ну ты читать не умеешь не твой ход может!!!");
+            }
+        });
+    });
+    if(!server->listen(QHostAddress::AnyIPv4,8888)){
+        qDebug()<<server->errorString();
+    }
+}
+
+void MainWindow::resfreshchod()
+{
+    ui->chod->setText("Ход игрока " +QString::number(chod%2 + 1));
+    if (client && client->state() ==QAbstractSocket::ConnectedState) {
+        client->write(("Ход игрока " +QString::number(chod%2 + 1)+"\n").toUtf8());
+    }
+}
+
+bool MainWindow::checkwin(){
+    int w[8][3] = {{0, 1, 2},{3, 4, 5},{6, 7, 8},{0, 3, 6},{1, 4, 7},{2, 5, 8},{0, 4, 8},{2, 4, 6}};
+    for(int i = 0;i<8;i++){
+        int f = w[i][0];
+        int s = w[i][1];
+        int t=w[i][2];
+        if(!bname[f].isEmpty() && !bname[s].isEmpty() && !bname[t].isEmpty() && bname[f]==bname[s]&&bname[s]==bname[t]){
+            return true;
+        }
+        else return false;
+    }
+}
+MainWindow::~MainWindow()
+{
+    delete ui;
+}
+
+
+
+
+
+
+
+
+
+
+#ifndef MAINWINDOW_H
+#define MAINWINDOW_H
+#include <QTcpServer>
+#include<QHostAddress>
+#include<QByteArray>
+#include <QTcpSocket>
+#include <QDebug>
+#include <QMainWindow>
+#include <QPushButton>
+#include <QVector>
+QT_BEGIN_NAMESPACE
+namespace Ui {
+class MainWindow;
+}
+QT_END_NAMESPACE
+
+class MainWindow : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override;
+
+private:
+    Ui::MainWindow *ui;
+    QTcpServer *server;
+    QVector<QPushButton*> b;
+    QStringList bname = {"","","","","","","","",""};
+    int chod;
+    QTcpSocket *client;
+    void resfreshchod();
+    bool checkwin();
+};
+#endif // MAINWINDOW_H
+
+
+
+
