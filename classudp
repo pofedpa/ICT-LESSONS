@@ -1,0 +1,159 @@
+#include "mainwindow.h"
+#include "ui_mainwindow.h"
+#include <QUdpSocket>
+#include <QTcpServer>
+#include<QHostAddress>
+#include<QByteArray>
+#include <QTcpSocket>
+#include <QDebug>
+#include <QPushButton>
+#include <QVector>
+#include <QMessageBox>
+#include <QPainter>
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+    , ui(new Ui::MainWindow)
+{
+    ui->setupUi(this);
+    // socket=new QUdpSocket();
+
+    // if (!socket->bind(6767)) {
+    //     port1 = 6752;
+    //     port2 = 6767;
+    //     socket->bind(port1);
+    // } else {
+    //     port1 = 6767;
+    //     port2 = 6752;
+    //     socket->bind(port1);
+    // }
+    // QObject::connect(socket,&QUdpSocket::readyRead,[this](){
+    //     while(socket->hasPendingDatagrams()){
+    //         QByteArray b;
+    //         b.resize(socket->pendingDatagramSize());
+    //         socket->readDatagram(b.data(),b.size());
+    //         ui->secondpush->setText(QString::fromUtf8(b));
+    //         bool ok;
+    //         int number = QString::fromUtf8(b).toInt(&ok);
+    //         if(QString::fromUtf8(b)=="67"){
+    //             this->close();
+    //         }
+    //         if(ok && number == a){
+    //             socket->writeDatagram("67", QHostAddress("192.168.6.4"), port2);
+    //             this->close();
+    //         }
+    //     }
+    // });
+    // QObject::connect(ui->button, &QPushButton::clicked, [this](){
+    //     a=1;
+    //     socket->writeDatagram(QString::number(a).toUtf8(), QHostAddress("192.168.6.4"), port2);
+    // });
+    // QObject::connect(ui->button2, &QPushButton::clicked, [this](){
+    //     a=2;
+    //     socket->writeDatagram(QString::number(a).toUtf8(), QHostAddress("192.168.6.4"), port2);
+
+    // });
+    // QObject::connect(ui->button3, &QPushButton::clicked, [this](){
+    //     a=3;
+    //     socket->writeDatagram(QString::number(a).toUtf8(), QHostAddress("192.168.6.4"), port2);
+
+    // });
+
+
+    socket=new QUdpSocket(this);
+
+    if (!socket->bind(6767)) {
+        port1 = 6752;
+        port2 = 6767;
+        socket->bind(port1);
+    } else {
+        port1 = 6767;
+        port2 = 6752;
+    }
+    circle = new QLabel(this);
+
+    int diameter = 60;
+    circle->setFixedSize(diameter, diameter);
+    circle->setStyleSheet(
+        "background-color: red;"
+        "border-radius: 30px;"
+    );
+    circle->move(100, 150);
+    circle->show();
+    QObject::connect(ui->up,&QPushButton::clicked,[this](){
+        socket->writeDatagram(QString::number(circle->x()).toUtf8(), QHostAddress("192.168.6.4"), port2);
+        socket->writeDatagram(QString::number(circle->y()-10).toUtf8(), QHostAddress("192.168.6.4"), port2);
+    });
+    QObject::connect(ui->down,&QPushButton::clicked,[this](){
+        socket->writeDatagram(QString::number(circle->x()).toUtf8(), QHostAddress("192.168.6.4"), port2);
+        socket->writeDatagram(QString::number(circle->y()+10).toUtf8(), QHostAddress("192.168.6.4"), port2);
+    });
+    QObject::connect(ui->right,&QPushButton::clicked,[this](){
+        socket->writeDatagram(QString::number(circle->x()+10).toUtf8(), QHostAddress("192.168.6.4"), port2);
+        socket->writeDatagram(QString::number(circle->y()).toUtf8(), QHostAddress("192.168.6.4"), port2);
+    });
+    QObject::connect(ui->left,&QPushButton::clicked,[this](){
+        socket->writeDatagram(QString::number(circle->x()-10).toUtf8(), QHostAddress("192.168.6.4"), port2);
+        socket->writeDatagram(QString::number(circle->y()).toUtf8(), QHostAddress("192.168.6.4"), port2);
+    });
+
+
+    QObject::connect(socket,&QUdpSocket::readyRead,[this](){
+        while(socket->hasPendingDatagrams()){
+            QByteArray b;
+            b.resize(socket->pendingDatagramSize());
+            socket->readDatagram(b.data(),b.size());
+            QStringList part = QString::fromUtf8(b).split(',');
+            if (part.size() == 2) {
+                bool ok1, ok2;
+                int x = part[0].toInt(&ok1);
+                int y = part[1].toInt(&ok2);
+                if (ok1 && ok2) {
+                    circle->move(x, y);
+                }
+            }
+        }
+    });
+
+
+
+}
+
+MainWindow::~MainWindow()
+{
+    delete ui;
+}
+
+
+
+#ifndef MAINWINDOW_H
+#define MAINWINDOW_H
+
+#include <QUdpSocket>
+#include <QMainWindow>
+#include <QLabel>
+
+QT_BEGIN_NAMESPACE
+namespace Ui {
+class MainWindow;
+}
+QT_END_NAMESPACE
+
+class MainWindow : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    MainWindow(QWidget *parent = nullptr);
+    ~MainWindow();
+
+private:
+    Ui::MainWindow *ui;
+    QUdpSocket *socket;
+    int a = 0;
+    int port1;
+    int port2;
+    QLabel *circle;
+
+
+};
+#endif // MAINWINDOW_H
